@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kupon Analiz</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: sade, yoğun, iddaa bülteni gibi hızlı okunur
+   IDEA: bahis bülteni + kupon fişi; ama oranların yerinde olasılık ve adil oran
+   PICTURE: oran kutularından oluşan bülten tablosu ve sağda yapışkan kupon
+   COLOUR and TYPE: koyu çim yeşili üst bar, beyaz kartlar, seçili kutu sarı; Barlow Condensed + Barlow
+   LAYOUT: solda ligler, ortada bülten, sağda kupon; telefonda altta kupon çubuğu */
+:root{color-scheme:light dark;
+--bg:light-dark(#eceff0,#0c1111);--card:light-dark(#fff,#151c1b);--ink:light-dark(#14201c,#e7eeeb);--mut:light-dark(#66736e,#93a39c);
+--line:light-dark(#dfe4e2,#24302d);--soft:light-dark(#f4f6f6,#1b2422);--top:#0b3b2c;--top2:#0f4a38;--sel:#ffd84d;--selink:#1d1a05;
+--good:light-dark(#0f7a43,#4cc685);--bad:light-dark(#c2361f,#ff7a63);--warn:light-dark(#9a6a00,#f2c14e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--sel);outline-offset:1px}
+.num{font-family:"Barlow Condensed",Barlow,sans-serif;font-variant-numeric:tabular-nums}
+/* üst bar */
+.top{background:var(--top);color:#fff;position:sticky;top:0;z-index:20}
+.bar{max-width:1400px;margin:0 auto;display:flex;align-items:center;gap:18px;padding:0 16px;height:56px}
+.logo{font:700 24px "Barlow Condensed";color:#fff;text-decoration:none;white-space:nowrap;display:flex;align-items:center;gap:8px}
+.logo i{width:26px;height:26px;border-radius:6px;background:var(--sel);display:grid;place-items:center;color:var(--top);font-style:normal;font-size:17px}
+.tabs{display:flex;gap:2px;overflow-x:auto;flex:1;scrollbar-width:none}
+.tabs a{flex:none;color:#cfe3d9;text-decoration:none;padding:0 14px;height:56px;display:flex;align-items:center;font-weight:600;white-space:nowrap;border-bottom:3px solid transparent}
+.tabs a.on{color:#fff;border-bottom-color:var(--sel)}
+.upd{font-size:13px;color:#a9c7b8;white-space:nowrap}
+/* iskelet */
+.shell{max-width:1400px;margin:0 auto;padding:14px 16px 90px;display:grid;grid-template-columns:210px minmax(0,1fr) 330px;gap:14px;align-items:start}
+.box{background:var(--card);border:1px solid var(--line);border-radius:8px}
+.side{position:sticky;top:70px;padding:8px 0}
+.side h4{margin:8px 14px 4px;font-size:12px;color:var(--mut);font-weight:600}
+.side button{display:flex;justify-content:space-between;width:100%;border:0;background:none;padding:9px 14px;text-align:left;font-weight:500;min-height:38px}
+.side button.on{background:var(--soft);box-shadow:inset 3px 0 0 var(--top2);font-weight:700}
+:root[data-theme=dark] .side button.on{box-shadow:inset 3px 0 0 var(--sel)}
+.side button span{color:var(--mut);font-size:13px}
+.view{display:none}.view.on{display:block}
+body:not(.v-bulten) .side{display:none}
+body:not(.v-bulten) .shell{grid-template-columns:minmax(0,1fr) 330px}
+/* günün maçı */
+.one{background:linear-gradient(120deg,var(--top) 0%,var(--top2) 100%);color:#fff;border-radius:8px;padding:16px 18px;margin-bottom:12px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px);gap:18px;align-items:center}
+.one .tag{font-size:12px;color:#a9c7b8;font-weight:600}
+.one h2{font:700 clamp(22px,3vw,30px)/1.1 "Barlow Condensed";margin:4px 0 6px;text-wrap:balance}
+.one p{margin:0;font-size:14px;color:#d6e7de}
+.pb{display:flex;height:34px;border-radius:5px;overflow:hidden;font:700 15px "Barlow Condensed"}
+.pb div{display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden}
+.pb .a{background:#f2f6ef;color:var(--top)}.pb .b{background:#7f9a8b;color:#0a2a1e}.pb .c{background:#ff6b4f;color:#fff}
+.pl{display:flex;justify-content:space-between;font-size:12px;color:#a9c7b8;margin-top:4px;gap:6px}
+.one .facts{display:flex;gap:16px;margin-top:10px;font-size:13px;color:#cfe3d9;flex-wrap:wrap}
+.one .facts b{display:block;font:700 20px "Barlow Condensed";color:#fff}
+/* pazar sekmeleri */
+.mkt{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;margin-bottom:10px;scrollbar-width:thin}
+.mkt button{flex:none;border:1px solid var(--line);background:var(--card);border-radius:20px;padding:0 14px;min-height:38px;white-space:nowrap;font-weight:600}
+.mkt button.on{background:var(--top);border-color:var(--top);color:#fff}
+.tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:-2px 0 10px;font-size:14px;color:var(--mut)}
+.tools label{display:flex;align-items:center;gap:6px;min-height:38px}
+.tools input[type=checkbox]{width:18px;height:18px;accent-color:var(--top2)}
+.tools select{border:1px solid var(--line);background:var(--card);border-radius:6px;min-height:36px;padding:0 8px;font-size:15px}
+.chips{display:none}
+/* bülten */
+.day{margin-bottom:12px;overflow:hidden}
+.dh{display:flex;justify-content:space-between;align-items:center;background:var(--soft);padding:8px 12px;font-weight:700;border-bottom:1px solid var(--line)}
+.dh .hd{display:grid;grid-template-columns:repeat(var(--n),64px);gap:6px;font-size:12px;color:var(--mut);text-align:center;font-weight:600}
+.row{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.tm{font:700 17px "Barlow Condensed";white-space:nowrap}
+.mt{border:0;background:none;text-align:left;padding:4px 0;min-height:40px}
+.mt b{display:block;font-weight:600;line-height:1.25}
+.mt span{font-size:12px;color:var(--mut)}
+.mt span em{font-style:normal;color:var(--mut);margin-left:6px}
+.ods{display:grid;grid-template-columns:repeat(var(--n),64px);gap:6px}
+.o{height:46px;border:1px solid var(--line);background:var(--soft);border-radius:6px;display:grid;place-items:center;line-height:1.05;padding:2px}
+.o strong{font:700 17px "Barlow Condensed"}
+.o small{font-size:11px;color:var(--mut)}
+.o:hover{border-color:var(--mut)}
+.o.hot{border-color:var(--good)}
+.o.on{background:var(--sel);border-color:var(--sel);color:var(--selink)}.o.on small{color:#4d4510}
+.det{grid-column:1/-1;background:var(--soft);border-radius:6px;padding:12px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;font-size:14px}
+.det h5{margin:0 0 6px;font-size:13px;color:var(--mut);font-weight:600}
+.frm{display:flex;gap:4px;align-items:center;margin-bottom:6px;flex-wrap:wrap}
+.frm em{font-style:normal;font-size:13px;min-width:90px}
+.fb{width:22px;height:22px;border-radius:4px;display:grid;place-items:center;font:700 12px Barlow;color:#fff}
+.fb.G{background:#1f9d55}.fb.B{background:#8a958f}.fb.M{background:#d64b33}
+.mini{display:grid;grid-template-columns:auto auto;gap:2px 12px;font-size:13px}
+.mini span:nth-child(even){text-align:right;font-weight:600}
+.empty{color:var(--mut);padding:18px;text-align:center}
+/* kupon */
+.slip{position:sticky;top:70px;overflow:hidden}
+.sh{background:var(--top);color:#fff;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;font-weight:700}
+.sh .x{display:none;border:0;background:none;color:#fff;font-size:26px;width:44px;height:44px}
+.cnt{background:var(--sel);color:var(--selink);border-radius:10px;padding:0 8px;font-size:13px;margin-left:6px}
+.picks{list-style:none;margin:0;padding:0;max-height:46vh;overflow:auto}
+.picks li{padding:10px 14px;border-bottom:1px dashed var(--line);display:grid;grid-template-columns:minmax(0,1fr) 74px 30px;gap:8px;align-items:center}
+.picks .pm{font-size:13px;line-height:1.3}.picks .pm b{display:block;font-size:14px}
+.picks .pm em{font-style:normal;color:var(--mut)}
+.picks input,.stake input,.fld input,.fld select{width:100%;border:1px solid var(--line);background:var(--card);border-radius:6px;padding:8px;font-size:16px;min-height:40px}
+.del{border:0;background:none;color:var(--bad);font-size:22px;height:40px}
+.sbody{padding:12px 14px}
+.stake{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;margin-bottom:10px;font-size:14px}
+.kv{display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-size:14px}
+.kv b{font:700 18px "Barlow Condensed";text-align:right;white-space:nowrap}
+.verdict{margin:10px 0 0;font-size:13px;padding:8px 10px;border-radius:6px;background:var(--soft)}
+.verdict.good{background:light-dark(#dcf3e5,#12301f);color:var(--good)}.verdict.bad{background:light-dark(#fde4de,#3a1a14);color:var(--bad)}
+.btns{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.b{min-height:42px;padding:0 14px;border-radius:6px;border:1px solid var(--top2);background:var(--top2);color:#fff;font-weight:600}
+.b.ol{background:transparent;color:var(--ink);border-color:var(--line)}
+.b.y{background:var(--sel);border-color:var(--sel);color:var(--selink)}
+.b.wide{flex:1 1 100%;white-space:nowrap}
+.b{white-space:nowrap}
+.msg{font-size:13px;margin:8px 0 0;min-height:1em}
+.mbar{display:none}
+/* sayfa içerikleri */
+.pg{padding:18px}
+.pg h2{font:700 26px/1.1 "Barlow Condensed";margin:0 0 4px}
+.pg>p.sub{color:var(--mut);margin:0 0 14px;max-width:70ch}
+.form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:end}
+.fld{display:grid;gap:4px;font-size:13px;color:var(--mut)}
+.cks{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+.cks label{flex:none;border:1px solid var(--line);border-radius:20px;padding:0 12px;min-height:36px;display:flex;align-items:center;gap:6px;font-size:14px;background:var(--soft)}
+.cks input{accent-color:var(--top2)}
+.res{display:grid;gap:10px;margin-top:14px}
+.cmb{border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.cmb header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;background:var(--soft);flex-wrap:wrap}
+.cmb header b{font:700 20px "Barlow Condensed"}
+.cmb ul{list-style:none;margin:0;padding:6px 12px}
+.cmb li{display:flex;justify-content:space-between;gap:10px;padding:5px 0;font-size:14px;border-bottom:1px solid var(--line)}
+.cmb li:last-child{border:0}
+.cmb li span:last-child{white-space:nowrap;font-weight:600}
+.hint{font-size:13px;color:var(--mut);background:var(--soft);border-radius:6px;padding:10px 12px;margin-top:12px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;font-size:12px;color:var(--mut);font-weight:600;padding:8px;border-bottom:2px solid var(--line)}
+td{padding:8px;border-bottom:1px solid var(--line)}
+td.r,th.r{text-align:right;white-space:nowrap}
+.cal{display:grid;grid-template-columns:90px minmax(0,1fr) 110px;gap:10px;align-items:center;font-size:14px;margin:8px 0}
+.track{height:22px;background:var(--soft);border-radius:4px;position:relative;overflow:hidden}
+.track .act{position:absolute;inset:0 auto 0 0;background:var(--top2);border-radius:4px}
+:root[data-theme=dark] .track .act{background:#3aa877}
+.track .exp{position:absolute;top:-2px;bottom:-2px;width:3px;background:var(--sel)}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
+.stats div{background:var(--soft);border-radius:8px;padding:10px 12px}
+.stats b{display:block;font:700 26px/1.1 "Barlow Condensed";white-space:nowrap}
+.stats span{font-size:13px;color:var(--mut)}
+.lim{height:10px;border-radius:5px;background:var(--soft);overflow:hidden;margin:6px 0}
+.lim div{height:100%;background:var(--good)}
+.lim.over div{background:var(--bad)}
+.kp{border:1px solid var(--line);border-radius:8px;margin-top:10px;overflow:hidden}
+.kp header{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 12px;background:var(--soft);flex-wrap:wrap;font-size:14px}
+.st{font-weight:700;border-radius:12px;padding:2px 10px;font-size:13px}
+.st.bekliyor{background:light-dark(#fff3c4,#3a3112);color:var(--warn)}.st.tuttu{background:light-dark(#dcf3e5,#12301f);color:var(--good)}.st.yatti{background:light-dark(#fde4de,#3a1a14);color:var(--bad)}
+.kp ul{list-style:none;margin:0;padding:6px 12px;font-size:14px}
+.kp li{display:flex;justify-content:space-between;gap:8px;padding:3px 0}
+.kp li i{font-style:normal;font-weight:700}
+.kp footer{display:flex;gap:8px;padding:0 12px 10px;flex-wrap:wrap}
+.kp footer button{min-height:36px;font-size:14px}
+.how{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 24px;font-size:14px;color:var(--mut);margin-top:14px}
+.how h4{margin:0 0 2px;color:var(--ink);font-size:15px}
+.how p{margin:0}
+.warn{font-size:13px;color:var(--mut);border-top:1px solid var(--line);margin-top:14px;padding-top:10px}
+/* daraltılmış */
+@media(max-width:1100px){
+ .shell,body:not(.v-bulten) .shell{grid-template-columns:minmax(0,1fr) 310px}
+ .side{display:none}
+ .chips{display:flex;gap:6px;overflow-x:auto;margin-bottom:8px;scrollbar-width:none}
+ .chips button{flex:none;border:1px solid var(--line);background:var(--card);border-radius:20px;padding:0 12px;min-height:36px;white-space:nowrap;font-size:14px}
+ .chips button.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
+ .form{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .one{grid-template-columns:1fr}
+}
+@media(max-width:780px){
+ .shell,body:not(.v-bulten) .shell{grid-template-columns:minmax(0,1fr);padding:10px 8px 90px}
+ .upd{display:none}.bar{flex-wrap:wrap;height:auto;gap:0;padding:0 10px}
+ .logo{height:46px;font-size:21px}
+ .tabs{flex:1 1 100%;order:3;margin:0 -10px;padding:0 4px}
+ .tabs a{height:42px;padding:0 10px;font-size:15px}
+ .side,.slip{top:100px}
+ .slipwrap{position:fixed;inset:auto 0 0 0;z-index:30;transform:translateY(100%);transition:transform .25s}
+ .slipwrap.open{transform:none}
+ .slip{position:static;border-radius:12px 12px 0 0;max-height:85vh;overflow:auto}
+ .sh .x{display:block}
+ .mbar{display:flex;position:fixed;left:8px;right:8px;bottom:8px;z-index:25;background:var(--top);color:#fff;border:0;border-radius:10px;min-height:54px;align-items:center;justify-content:space-between;padding:0 16px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+ .mbar b{font:700 20px "Barlow Condensed";color:var(--sel)}
+ .one{grid-template-columns:1fr}
+ .row{grid-template-columns:44px minmax(0,1fr);padding:8px}
+ .ods{grid-column:1/-1;grid-template-columns:repeat(var(--n),minmax(0,1fr))}
+ .dh .hd{display:none}
+ .det{grid-template-columns:1fr}
+ .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .form{grid-template-columns:1fr}
+ .how{grid-template-columns:1fr}
+ .cal{grid-template-columns:70px minmax(0,1fr) 92px;font-size:13px}
+ .stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:2px 0;display:flex;justify-content:space-between;gap:10px;text-align:right}.stack td::before{content:attr(data-l);color:var(--mut);text-align:left}
+}
+@media(prefers-reduced-motion:reduce){.slipwrap{transition:none}}
+</style>
+</head>
+<body class="v-bulten">
+<header class="top">
+ <div class="bar">
+  <a class="logo" href="#bulten"><i>K</i>Kupon Analiz</a>
+  <nav class="tabs" aria-label="Bölümler">
+   <a href="#bulten" data-v="bulten">Bülten</a>
+   <a href="#kurucu" data-v="kurucu">Kupon Kurucu</a>
+   <a href="#karne" data-v="karne">Başarı Karnesi</a>
+   <a href="#kuponlarim" data-v="kuponlarim">Kuponlarım</a>
+  </nav>
+  <span class="upd" id="upd"></span>
+ </div>
+</header>
+
+<main class="shell">
+ <aside class="side box" id="side" aria-label="Ligler"></aside>
+
+ <section>
+  <div class="view" id="v-bulten">
+   <div id="one"></div>
+   <div class="chips" id="chips"></div>
+   <div class="mkt" id="mkt" role="tablist"></div>
+   <div class="tools">
+    <label><input type="checkbox" id="fav"> Sadece güçlü favoriler</label>
+    <select id="th" aria-label="Favori eşiği"><option value="55">%55 ve üstü</option><option value="60">%60 ve üstü</option><option value="65" selected>%65 ve üstü</option><option value="70">%70 ve üstü</option><option value="75">%75 ve üstü</option><option value="80">%80 ve üstü</option></select>
+    <span>Kutuda büyük sayı adil oran, küçük sayı olasılık. Maç adına tıkla: form ve detay.</span>
+   </div>
+   <div id="list"></div>
+  </div>
+
+  <div class="view box pg" id="v-kurucu">
+   <h2>Kupon kurucu</h2>
+   <p class="sub">Hedef oranı ve en fazla kaç maç istediğini seç; kurucu bu orana en az maçla ulaşan, ayakları en sağlam kombinasyonları bulur.</p>
+   <div class="form">
+    <label class="fld">Hedef toplam oran<input id="kT" type="number" inputmode="decimal" min="1.2" step="0.1" value="3"></label>
+    <label class="fld">En fazla maç<select id="kL"><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option></select></label>
+    <label class="fld">Her seçimin en az olasılığı<select id="kP"><option value="50">%50</option><option value="55">%55</option><option value="60" selected>%60</option><option value="65">%65</option><option value="70">%70</option><option value="75">%75</option></select></label>
+    <label class="fld">Gün<select id="kD"><option value="">Tüm günler</option></select></label>
+   </div>
+   <div class="cks" id="kM">
+    <label><input type="checkbox" value="ms" checked> Maç sonucu</label>
+    <label><input type="checkbox" value="kg"> KG Var/Yok</label>
+    <label><input type="checkbox" value="au15"> Alt/Üst 1.5</label>
+    <label><input type="checkbox" value="au25" checked> Alt/Üst 2.5</label>
+    <label><input type="checkbox" value="au35"> Alt/Üst 3.5</label>
+   </div>
+   <button class="b" id="kGo">Kupon kur</button>
+   <div class="res" id="kRes"></div>
+   <p class="hint">Adil oranlarla kurulan her kuponun tutma ihtimali yaklaşık 1 ÷ toplam oran olur; maç sayısı bunu değiştirmez. Asıl fark iddaa oranlarındaki kesintide: her maçta oran adil orandan biraz düşük verilir ve bu kayıp maç sayısıyla katlanır. Bu yüzden kurucu hedefe en az maçla ulaşan kuponu öne koyar.</p>
+  </div>
+
+  <div class="view box pg" id="v-karne">
+   <h2>Başarı karnesi</h2>
+   <p class="sub">Tahmin edilen ve sonra oynanan maçlar. Model iyi çalışıyorsa "%70'lik" favoriler yaklaşık %70 oranında kazanmalı.</p>
+   <div id="karne"></div>
+  </div>
+
+  <div class="view box pg" id="v-kuponlarim">
+   <h2>Kuponlarım</h2>
+   <p class="sub">Kaydettiğin kuponlar ve aylık bütçen. Sonuçlar her sabah gelince kuponlar kendiliğinden "tuttu" ya da "yattı" olur. Bu bilgiler sadece bu tarayıcıda saklanır.</p>
+   <div id="kup"></div>
+  </div>
+
+  <div class="how">
+   <div><h4>Olasılıklar nereden geliyor?</h4><p>Maç sonucu olasılıkları Sportradar'ın modelinden alınır ve her sabah otomatik güncellenir.</p></div>
+   <div><h4>Adil oran ve değer</h4><p>Adil oran = 1 ÷ olasılık. İddaa oranı adil orandan yüksekse seçim değerlidir; beklenen getiri = olasılık × oran − 1.</p></div>
+   <div><h4>KG ve Alt/Üst</h4><p>Maç sonucu olasılıklarına uyan beklenen gol sayıları (Poisson modeli) bulunur, gol pazarları buradan türetilir. Doğrudan veri değil, tahmindir.</p></div>
+   <div><h4>Kombine neden zor?</h4><p>Olasılıklar çarpılır: %80'lik üç maç birlikte %51, beş maç %33 olur. Aynı maçtan kupona tek seçim girer.</p></div>
+  </div>
+  <p class="warn">Bu site istatistiksel tahmin içerir, kazanç garantisi vermez. Sadece kaybetmeyi göze alabileceğin tutarla ve yasal kanallardan oyna. 18 yaş altı bahis oynayamaz. Bahis sorun olmaya başladıysa Yeşilay Danışmanlık Merkezi (YEDAM) 115 numaralı hattan ücretsiz destek veriyor.</p>
+ </section>
+
+ <div class="slipwrap" id="slipwrap">
+  <aside class="slip box" aria-label="Kupon">
+   <div class="sh"><span>Kuponum<span class="cnt" id="cnt">0</span></span><button class="x" id="close" aria-label="Kuponu kapat">×</button></div>
+   <ul class="picks" id="picks"></ul>
+   <div class="sbody">
+    <div class="stake"><span>Tutar (TL)</span><input id="stake" type="number" inputmode="decimal" min="0" step="10" value="50"></div>
+    <div class="kv">
+     <span>Toplam oran</span><b id="tOdd">–</b>
+     <span>Olası kazanç</span><b id="tWin">–</b>
+     <span>Tutma ihtimali</span><b id="tProb">–</b>
+     <span>Adil toplam oran</span><b id="tFair">–</b>
+     <span>Beklenen getiri</span><b id="tEv">–</b>
+    </div>
+    <p class="verdict" id="verdict">Bültenden bir kutuya tıkla.</p>
+    <div class="btns"><button class="b y wide" id="save">Kuponu kaydet</button><button class="b ol" id="copy">Kopyala</button><button class="b ol" id="clear">Temizle</button></div>
+    <p class="msg" id="msg" aria-live="polite"></p>
+   </div>
+  </aside>
+ </div>
+</main>
+<button class="mbar" id="mbar"><span>Kupon <span id="mCnt">0</span> maç</span><span>Oran <b id="mOdd">–</b></span></button>
+
+<script>
+{
+/*VERI-BASLA*/
+const DATA={"guncellendi":"3 Aralık 2026, 20:45","baslik":"Bu akşam Tottenham favori, ama banko değil","one":{"k":0,"not":"Fulham 12 maçta sadece 2 kez kazandı ama 5 beraberliği var; Tottenham ise 4 maç kaybetti. MS1 ancak iddaa oranı 1.90 ve üzerindeyse değerli.","bilgi":"11. / 17.","bilgiAlt":"Lig sırası (18 / 11 puan)"},"maclar":[
+["Premier Lig","2026-12-03","23:00","Tottenham","Fulham",54.5,25.3,20.2],
+["La Liga","2026-12-04","23:00","Alavés","Espanyol",48.4,27.7,23.9],
+["Serie A","2026-12-04","22:45","Bologna","Roma",19.8,23.1,57.1],
+["Bundesliga","2026-12-04","22:30","Bayern","Paderborn",83,10.2,6.8],
+["Ligue 1","2026-12-04","22:45","Toulouse","PSG",15.5,18.4,66.1],
+["Premier Lig","2026-12-05","15:30","Chelsea","Liverpool",28.7,24.8,46.5],
+["Premier Lig","2026-12-05","18:00","Aston Villa","Crystal Palace",57.1,22.5,20.4],
+["Premier Lig","2026-12-05","18:00","Bournemouth","Hull City",69.3,18.1,12.6],
+["Premier Lig","2026-12-05","18:00","Leeds","Ipswich",65.8,19.8,14.4],
+["Premier Lig","2026-12-05","18:00","Man United","Coventry",64.2,19.3,16.5],
+["Premier Lig","2026-12-05","20:30","Nott. Forest","Brighton",34,27.8,38.2],
+["Premier Lig","2026-12-05","23:00","Brentford","Man City",28.5,24.3,47.2],
+["La Liga","2026-12-05","16:00","Racing Santander","Deportivo",41.3,25.3,33.4],
+["La Liga","2026-12-05","18:15","Rayo Vallecano","Levante",54.3,24.4,21.3],
+["La Liga","2026-12-05","20:30","Villarreal","Real Sociedad",54.5,21.9,23.6],
+["La Liga","2026-12-05","23:00","Barcelona","Celta Vigo",83.2,10.3,6.5],
+["Serie A","2026-12-05","17:00","Monza","Como",13.4,18,68.6],
+["Serie A","2026-12-05","20:00","Frosinone","Inter",17.4,17.4,65.2],
+["Serie A","2026-12-05","22:45","Napoli","Lecce",72.9,16.3,10.8],
+["Bundesliga","2026-12-05","17:30","Leipzig","Mainz",64.2,18.2,17.6],
+["Bundesliga","2026-12-05","17:30","Leverkusen","M'gladbach",75.4,13.9,10.7],
+["Bundesliga","2026-12-05","17:30","Freiburg","Hoffenheim",51.5,23.6,24.9],
+["Bundesliga","2026-12-05","17:30","Augsburg","Köln",46.6,24.1,29.3],
+["Bundesliga","2026-12-05","17:30","Union Berlin","Hamburg",39.2,27.3,33.5],
+["Bundesliga","2026-12-05","20:30","Frankfurt","Werder Bremen",46.3,24.1,29.6],
+["Ligue 1","2026-12-05","19:15","Lille","Auxerre",64.9,20.9,14.2],
+["Ligue 1","2026-12-05","22:45","Lens","Le Havre",72.2,16.2,11.6],
+["Ligue 1","2026-12-05","22:45","Monaco","Angers",77.1,14.2,8.7],
+["Ligue 1","2026-12-05","22:45","Paris FC","Le Mans",65.7,19.6,14.7],
+["Ligue 1","2026-12-05","22:45","Strasbourg","Lorient",46.2,27.7,26.1],
+["Premier Lig","2026-12-06","17:00","Everton","Fulham",39.9,28.2,31.9],
+["Premier Lig","2026-12-06","17:00","Newcastle","Sunderland",54.8,24.4,20.8],
+["La Liga","2026-12-06","16:00","Osasuna","Elche",45.3,27.8,26.9],
+["La Liga","2026-12-06","18:15","Athletic Bilbao","Real Madrid",18.5,20.7,60.8],
+["La Liga","2026-12-06","20:30","Getafe","Valencia",38.3,31.9,29.8],
+["La Liga","2026-12-06","23:00","Atlético Madrid","Real Betis",58.8,21.5,19.7],
+["Serie A","2026-12-06","14:30","Genoa","Torino",42.3,30,27.7],
+["Serie A","2026-12-06","17:00","Lazio","Atalanta",47.1,24.5,28.4],
+["Serie A","2026-12-06","20:00","Juventus","Udinese",66.8,20,13.2],
+["Serie A","2026-12-06","22:45","Milan","Parma",80.1,13.1,6.8],
+["Bundesliga","2026-12-06","17:30","Schalke","Dortmund",19.5,22,58.5],
+["Bundesliga","2026-12-06","19:30","Elversberg","Stuttgart",26.5,22.3,51.2],
+["Ligue 1","2026-12-06","17:00","Troyes","Lyon",24.7,26.1,49.2],
+["Ligue 1","2026-12-06","19:15","Rennes","Brest",46.8,25.5,27.7],
+["Ligue 1","2026-12-06","22:45","Marseille","Nice",48.3,24.4,27.3],
+["La Liga","2026-12-07","23:00","Sevilla","Málaga",67.5,19.7,12.8],
+["Serie A","2026-12-07","20:30","Venezia","Sassuolo",41.9,27.4,30.7],
+["Serie A","2026-12-07","22:45","Fiorentina","Cagliari",57.7,23.5,18.8]],
+"sonuclar":[
+["2026-11-22","Bundesliga","Werder Bremen","Hamburg",4,0],
+["2026-11-22","Ligue 1","Marseille","Le Mans",2,3],
+["2026-11-24","Şampiyonlar Ligi","Slovan Bratislava","Real Betis",0,2],
+["2026-11-25","Şampiyonlar Ligi","Atlético Madrid","Viking",2,0],
+["2026-11-25","Şampiyonlar Ligi","Club Brugge","Liverpool",0,3],
+["2026-11-25","Şampiyonlar Ligi","Inter","Stuttgart",2,0],
+["2026-11-25","Şampiyonlar Ligi","Lille","Bayern",2,1],
+["2026-11-25","Şampiyonlar Ligi","PSG","Roma",2,2],
+["2026-11-25","Şampiyonlar Ligi","Sabah","Barcelona",1,4],
+["2026-11-25","Şampiyonlar Ligi","Shakhtar","Fenerbahçe",0,1],
+["2026-11-25","Şampiyonlar Ligi","Slavia Prag","Villarreal",0,1],
+["2026-11-25","Şampiyonlar Ligi","Sporting","Man United",2,2],
+["2026-11-27","Bundesliga","Werder Bremen","M'gladbach",3,3],
+["2026-11-27","Ligue 1","Brest","Paris FC",1,0],
+["2026-11-27","Serie A","Venezia","Bologna",0,0],
+["2026-11-28","Bundesliga","Hamburg","Bayern",0,0],
+["2026-11-28","Bundesliga","Köln","Elversberg",5,0],
+["2026-11-28","Bundesliga","Mainz","Union Berlin",2,1],
+["2026-11-28","Bundesliga","Paderborn","Schalke",8,1],
+["2026-11-28","Bundesliga","Stuttgart","Frankfurt",2,2],
+["2026-11-28","La Liga","Elche","Atlético Madrid",2,3],
+["2026-11-28","La Liga","Málaga","Athletic Bilbao",3,4],
+["2026-11-28","La Liga","Real Madrid","Alavés",1,2],
+["2026-11-28","Ligue 1","Angers","Lens",2,5],
+["2026-11-28","Ligue 1","Le Havre","Strasbourg",1,3],
+["2026-11-28","Ligue 1","Le Mans","Lille",2,1],
+["2026-11-28","Ligue 1","Nice","Troyes",4,1],
+["2026-11-28","Ligue 1","PSG","Lorient",2,0],
+["2026-11-28","Serie A","Frosinone","Parma",3,0],
+["2026-11-28","Serie A","Inter","Genoa",4,0],
+["2026-11-28","Serie A","Torino","Lazio",1,2],
+["2026-11-29","Bundesliga","Dortmund","Leverkusen",1,2],
+["2026-11-29","Bundesliga","Freiburg","Leipzig",2,2],
+["2026-11-29","Bundesliga","Hoffenheim","Augsburg",0,4],
+["2026-11-29","La Liga","Celta Vigo","Villarreal",1,2],
+["2026-11-29","La Liga","Deportivo","Barcelona",1,5],
+["2026-11-29","La Liga","Real Sociedad","Sevilla",2,4],
+["2026-11-29","La Liga","Valencia","Osasuna",1,1],
+["2026-11-29","Ligue 1","Auxerre","Marseille",0,2],
+["2026-11-29","Ligue 1","Lyon","Monaco",1,3],
+["2026-11-29","Ligue 1","Toulouse","Rennes",3,2],
+["2026-11-29","Premier Lig","Arsenal","Man City",2,2],
+["2026-11-29","Serie A","Como","Juventus",3,0],
+["2026-11-29","Serie A","Roma","Monza",4,0],
+["2026-11-29","Serie A","Sassuolo","Napoli",0,0],
+["2026-11-29","Serie A","Udinese","Fiorentina",1,0],
+["2026-11-30","La Liga","Espanyol","Getafe",0,0],
+["2026-11-30","Serie A","Cagliari","Milan",0,1],
+["2026-11-30","Serie A","Lecce","Atalanta",1,2],
+["2026-12-01","Premier Lig","Coventry","Ipswich",2,0],
+["2026-12-02","La Liga","Barcelona","Atlético Madrid",2,1],
+["2026-12-02","La Liga","Real Sociedad","Real Madrid",0,4],
+["2026-12-02","Premier Lig","Aston Villa","Everton",2,1],
+["2026-12-02","Premier Lig","Bournemouth","Brighton",0,0],
+["2026-12-02","Premier Lig","Brentford","Arsenal",1,1],
+["2026-12-02","Premier Lig","Chelsea","Crystal Palace",2,1],
+["2026-12-02","Premier Lig","Hull City","Nott. Forest",1,1],
+["2026-12-02","Premier Lig","Liverpool","Sunderland",2,1],
+["2026-12-02","Premier Lig","Man City","Leeds",2,0],
+["2026-12-02","Premier Lig","Newcastle","Man United",2,1]]};
+/*VERI-BIT*/
+
+const M=DATA.maclar,S=DATA.sonuclar||[];
+const GUNLER=["Pazar","Pazartesi","Salı","Çarşamba","Perşembe","Cuma","Cumartesi"],AYLAR=["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
+const $=id=>document.getElementById(id);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pct=v=>"%"+(+v).toLocaleString("tr-TR",{maximumFractionDigits:1});
+const fo=p=>p>0?(100/p).toFixed(2):"–";
+const tl=v=>(+v).toLocaleString("tr-TR",{maximumFractionDigits:2})+" TL";
+const dname=d=>{const[y,m,da]=d.split("-").map(Number);return GUNLER[new Date(y,m-1,da).getDay()]+" "+da+" "+AYLAR[m-1]};
+const key=(d,e,a)=>d+"|"+e+"|"+a;
+const mkey=m=>key(m[1],m[3],m[4]);
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+/* Poisson modeli: 1-X-2'den beklenen gol */
+const FAK=[1,1,2,6,24,120,720,5040,40320,362880,3628800];
+const pv=(l,k)=>Math.exp(-l)*l**k/FAK[k];
+function mat(a,b){const A=[],B=[];for(let k=0;k<=10;k++){A.push(pv(a,k));B.push(pv(b,k))}return A.map(x=>B.map(y=>x*y))}
+function x12(P){let p1=0,px=0;for(let i=0;i<=10;i++)for(let j=0;j<=10;j++){if(i>j)p1+=P[i][j];else if(i===j)px+=P[i][j]}return[p1,px,1-p1-px]}
+function fit(t){const err=(a,b)=>{const r=x12(mat(a,b));return(r[0]-t[0])**2+(r[1]-t[1])**2+(r[2]-t[2])**2};let best=[1e9,1.3,1.1];
+ for(let a=.1;a<=4.01;a+=.1)for(let b=.1;b<=4.01;b+=.1){const e=err(a,b);if(e<best[0])best=[e,a,b]}
+ const a0=best[1],b0=best[2];for(let a=a0-.1;a<=a0+.1;a+=.02)for(let b=b0-.1;b<=b0+.1;b+=.02){if(a>0&&b>0){const e=err(a,b);if(e<best[0])best=[e,a,b]}}
+ return[best[1],best[2]]}
+function markets(p1,px,p2){const[a,b]=fit([p1/100,px/100,p2/100]),P=mat(a,b);let kg=0,u15=0,u25=0,u35=0,sk=[0,0,0];
+ for(let i=0;i<=10;i++)for(let j=0;j<=10;j++){const p=P[i][j];if(i&&j)kg+=p;if(i+j>1)u15+=p;if(i+j>2)u25+=p;if(i+j>3)u35+=p;if(p>sk[2])sk=[i,j,p]}
+ const r=v=>Math.round(v*1000)/10;
+ return{1:p1,x:px,2:p2,xg:[a,b],skor:sk[0]+"-"+sk[1],kgv:r(kg),kgy:r(1-kg),u15:r(u15),a15:r(1-u15),u25:r(u25),a25:r(1-u25),u35:r(u35),a35:r(1-u35)}}
+const MK=M.map(m=>markets(m[5],m[6],m[7]));
+const MKTS={ms:{ad:"Maç Sonucu",o:["1","x","2"],h:["1","X","2"]},kg:{ad:"Karşılıklı Gol",o:["kgv","kgy"],h:["Var","Yok"]},au15:{ad:"Alt/Üst 1.5",o:["a15","u15"],h:["Alt","Üst"]},au25:{ad:"Alt/Üst 2.5",o:["a25","u25"],h:["Alt","Üst"]},au35:{ad:"Alt/Üst 3.5",o:["a35","u35"],h:["Alt","Üst"]}};
+const OUT={1:"MS 1",x:"MS X",2:"MS 2",kgv:"KG Var",kgy:"KG Yok",u15:"1.5 Üst",a15:"1.5 Alt",u25:"2.5 Üst",a25:"2.5 Alt",u35:"3.5 Üst",a35:"3.5 Alt"};
+function hit(o,g,a){const t=g+a;return{1:g>a,x:g===a,2:g<a,kgv:g>0&&a>0,kgy:!(g>0&&a>0),u15:t>1,a15:t<2,u25:t>2,a25:t<3,u35:t>3,a35:t<4}[o]}
+const RES={};S.forEach(s=>RES[key(s[0],s[2],s[3])]=s);
+
+/* durum */
+const st={v:"bulten",mk:"ms",lig:"",gun:"",open:-1};
+let picks=store.get("kupon3",[]).map(k=>({...k,i:M.findIndex(m=>mkey(m)===k.id)})).filter(k=>k.i>-1);
+const saveP=()=>store.set("kupon3",picks.map(k=>({id:mkey(M[k.i]),o:k.o,r:k.r})));
+const prob=k=>MK[k.i][k.o];
+
+/* form */
+function form(t){return S.filter(s=>s[2]===t||s[3]===t).sort((a,b)=>a[0]<b[0]?1:-1).slice(0,5).map(s=>{const h=s[2]===t,g=h?s[4]:s[5],a=h?s[5]:s[4];
+ return{r:g>a?"G":g===a?"B":"M",t:`${s[0].slice(8)}.${s[0].slice(5,7)} ${h?"(E)":"(D)"} ${h?s[3]:s[2]} ${g}-${a}`}})}
+const formHtml=t=>{const f=form(t);return `<div class="frm"><em>${esc(t)}</em>${f.length?f.map(x=>`<span class="fb ${x.r}" title="${esc(x.t)}">${x.r}</span>`).join(""):'<span style="color:var(--mut);font-size:13px">Henüz veri yok</span>'}</div>`};
+
+/* yan menü ve çipler */
+function renderSide(){
+ const ligs=[...new Set(M.map(m=>m[0]))],days=[...new Set(M.map(m=>m[1]))].sort();
+ const btn=(t,v,c,on,kind)=>`<button class="${on?"on":""}" data-${kind}="${esc(v)}"><span style="color:inherit">${esc(t)}</span><span>${c}</span></button>`;
+ $("side").innerHTML=`<h4>Ligler</h4>${btn("Tüm ligler","",M.length,!st.lig,"lig")}${ligs.map(l=>btn(l,l,M.filter(m=>m[0]===l).length,st.lig===l,"lig")).join("")}
+ <h4>Günler</h4>${btn("Tüm günler","",M.length,!st.gun,"gun")}${days.map(d=>btn(dname(d),d,M.filter(m=>m[1]===d).length,st.gun===d,"gun")).join("")}`;
+ $("chips").innerHTML=[["Tüm ligler",""],...ligs.map(l=>[l,l])].map(([t,v])=>`<button class="${st.lig===v?"on":""}" data-lig="${esc(v)}">${esc(t)}</button>`).join("")+
+  [["Tüm günler",""],...days.map(d=>[dname(d),d])].map(([t,v])=>`<button class="${st.gun===v?"on":""}" data-gun="${v}">${esc(t)}</button>`).join("");
+ $("kD").innerHTML='<option value="">Tüm günler</option>'+days.map(d=>`<option value="${d}">${dname(d)}</option>`).join("");
+}
+function renderMkt(){$("mkt").innerHTML=Object.entries(MKTS).map(([k,v])=>`<button role="tab" aria-selected="${st.mk===k}" class="${st.mk===k?"on":""}" data-mk="${k}">${v.ad}</button>`).join("")}
+
+/* günün maçı */
+function renderOne(){
+ const o=DATA.one||{},m=M[o.k];if(!m){$("one").innerHTML="";return}
+ const g=MK[o.k],f=v=>(+v).toLocaleString("tr-TR",{maximumFractionDigits:1});
+ $("one").innerHTML=`<div class="one"><div><div class="tag">Günün maçı · ${esc(m[0])} · ${esc(dname(m[1]))} ${esc(m[2])}</div><h2>${esc(DATA.baslik||(m[3]+" – "+m[4]))}</h2><p>${esc(o.not||"")}</p>
+ <div class="facts"><span><b>${esc(o.bilgi||"–")}</b>${esc(o.bilgiAlt||"Lig sırası")}</span><span><b>${g.xg[0].toFixed(1)} – ${g.xg[1].toFixed(1)}</b>Beklenen gol</span><span><b>${g.skor}</b>En olası skor</span></div></div>
+ <div><div class="pb" role="img" aria-label="${esc(m[3])} yüzde ${f(m[5])}, beraberlik yüzde ${f(m[6])}, ${esc(m[4])} yüzde ${f(m[7])}"><div class="a" style="width:${m[5]}%">%${Math.round(m[5])}</div><div class="b" style="width:${m[6]}%">%${Math.round(m[6])}</div><div class="c" style="width:${m[7]}%">%${Math.round(m[7])}</div></div>
+ <div class="pl"><span>${esc(m[3])}</span><span>X</span><span>${esc(m[4])}</span></div></div></div>`;
+}
+
+/* bülten */
+function renderList(){
+ const th=+$("th").value,onlyFav=$("fav").checked,mk=MKTS[st.mk],n=mk.o.length;
+ const days=[...new Set(M.map(m=>m[1]))].sort();let html="";
+ days.forEach(d=>{
+  if(st.gun&&st.gun!==d)return;
+  const rows=M.map((m,i)=>[m,i]).filter(([m,i])=>m[1]===d&&(!st.lig||m[0]===st.lig)&&(!onlyFav||Math.max(...mk.o.filter(o=>o!=="x").map(o=>MK[i][o]))>=th)).sort((a,b)=>a[0][2].localeCompare(b[0][2]));
+  if(!rows.length)return;
+  html+=`<div class="day box" style="--n:${n}"><div class="dh"><span>${dname(d)}</span><span class="hd">${mk.h.map(h=>`<span>${h}</span>`).join("")}</span></div>`+rows.map(([m,i])=>{
+   const sel=picks.find(k=>k.i===i),g=MK[i];
+   const ods=mk.o.map((o,j)=>{const p=g[o],on=sel&&sel.o===o;return `<button class="o${p>=th&&o!=="x"?" hot":""}${on?" on":""}" data-i="${i}" data-o="${o}" aria-pressed="${!!on}" aria-label="${esc(m[3])} - ${esc(m[4])} ${OUT[o]}, olasılık ${pct(p)}, adil oran ${fo(p)}"><strong>${fo(p)}</strong><small>${pct(p)}</small></button>`}).join("");
+   const open=st.open===i;
+   const det=open?`<div class="det"><div><h5>Son 5 maç</h5>${formHtml(m[3])}${formHtml(m[4])}</div>
+    <div><h5>Gol beklentisi</h5><div class="mini"><span>Beklenen skor</span><span>${g.xg[0].toFixed(1)} – ${g.xg[1].toFixed(1)}</span><span>En olası skor</span><span>${g.skor}</span><span>KG Var</span><span>${pct(g.kgv)}</span><span>2.5 Üst</span><span>${pct(g.u25)}</span></div></div>
+    <div><h5>Maç sonucu</h5><div class="mini"><span>1 · ${esc(m[3])}</span><span>${pct(m[5])}</span><span>X · Beraberlik</span><span>${pct(m[6])}</span><span>2 · ${esc(m[4])}</span><span>${pct(m[7])}</span><span>1.5 Üst</span><span>${pct(g.u15)}</span></div></div></div>`:"";
+   return `<div class="row"><div class="tm">${esc(m[2])}</div><button class="mt" data-open="${i}" aria-expanded="${open}"><b>${esc(m[3])} – ${esc(m[4])}</b><span>${esc(m[0])}<em>${open?"▲ detayı gizle":"▼ form ve detay"}</em></span></button><div class="ods">${ods}</div>${det}</div>`;
+  }).join("")+"</div>";
+ });
+ $("list").innerHTML=html||'<div class="box empty">Bu filtrelere uyan maç yok.</div>';
+}
+
+/* kupon */
+function toggle(i,o){const at=picks.findIndex(k=>k.i===i);
+ if(at>-1&&picks[at].o===o)picks.splice(at,1);else if(at>-1)picks[at]={i,o,r:""};else picks.push({i,o,r:""});
+ saveP();renderList();renderSlip();}
+const odds=k=>{const r=parseFloat(String(k.r).replace(",","."));return r>1?r:null};
+function renderSlip(){
+ $("cnt").textContent=picks.length;$("mCnt").textContent=picks.length;
+ $("picks").innerHTML=picks.length?picks.map((k,n)=>{const m=M[k.i],p=prob(k);
+  return `<li><div class="pm"><b>${esc(m[3])} – ${esc(m[4])}</b>${OUT[k.o]} <em>· ${pct(p)} · adil ${fo(p)}</em></div><input inputmode="decimal" placeholder="${fo(p)}" aria-label="${esc(m[3])} iddaa oranı" data-n="${n}" value="${esc(k.r)}"><button class="del" data-d="${n}" aria-label="Kaldır">×</button></li>`}).join("")
+  :'<li class="empty" style="display:block">Kupon boş. Bültenden bir oran kutusuna tıkla.</li>';
+ updSum();
+}
+function updSum(){
+ const v=$("verdict"),stake=parseFloat($("stake").value)||0;
+ if(!picks.length){["tOdd","tWin","tProb","tFair","tEv"].forEach(x=>$(x).textContent="–");$("mOdd").textContent="–";v.className="verdict";v.textContent="Bültenden bir oran kutusuna tıkla. İddaa oranlarını girersen değer hesabı yapılır.";return}
+ const P=picks.reduce((a,k)=>a*prob(k)/100,1),rs=picks.map(odds),all=rs.every(Boolean);
+ const R=picks.reduce((a,k,n)=>a*(rs[n]||100/prob(k)),1);
+ $("tOdd").textContent=R.toFixed(2)+(all?"":"*");$("mOdd").textContent=R.toFixed(2);
+ $("tWin").textContent=tl(stake*R);$("tProb").textContent=pct(Math.round(P*1000)/10);$("tFair").textContent=(1/P).toFixed(2);
+ if(all){const ev=P*R-1;$("tEv").textContent=(ev>=0?"+":"")+tl(Math.round(ev*stake*100)/100);
+  const bad=picks.filter((k,n)=>rs[n]*prob(k)/100<1).map(k=>M[k.i][3]);
+  v.className="verdict "+(ev>=0?"good":"bad");
+  v.textContent=ev>=0?`Oranlar adil oranın üstünde, kupon istatistiksel olarak değerli. Kaybetme ihtimali yine de ${pct(Math.round((1-P)*1000)/10)}.`:`Bu kupon uzun vadede kaybettirir.${bad.length?" Değersiz seçimler: "+bad.join(", ")+".":""}`;
+ }else{$("tEv").textContent="–";v.className="verdict";v.textContent="* Oranı girilmeyen maçlar için adil oran kullanıldı. Değer hesabı için iddaa oranlarını gir.";}
+}
+
+/* kupon kurucu */
+function build(){
+ const T=parseFloat(String($("kT").value).replace(",","."))||0,L=+$("kL").value,minP=+$("kP").value,D=$("kD").value;
+ const mks=[...$("kM").querySelectorAll("input:checked")].map(x=>x.value);
+ if(T<1.2){$("kRes").innerHTML='<p class="empty">Hedef oran en az 1.20 olmalı.</p>';return}
+ if(!mks.length){$("kRes").innerHTML='<p class="empty">En az bir bahis türü seç.</p>';return}
+ const today=new Date(),td=`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,"0")}-${String(today.getDate()).padStart(2,"0")}`;
+ let C=[];M.forEach((m,i)=>{if(D&&m[1]!==D)return;if(m[1]<td)return;mks.forEach(mk=>MKTS[mk].o.forEach(o=>{const p=MK[i][o];if(p>=minP)C.push({i,o,p})}))});
+ C.sort((a,b)=>b.p-a.p);C=C.slice(0,40);
+ const res=[],lt=Math.log(T);
+ const dfs=(start,ch,lo,used)=>{if(ch.length&&lo>=lt-1e-9){res.push({ch:[...ch],odd:Math.exp(lo)});return}
+  if(ch.length>=L)return;for(let x=start;x<C.length;x++){const c=C[x];if(used.has(c.i))continue;used.add(c.i);ch.push(c);dfs(x+1,ch,lo+Math.log(100/c.p),used);ch.pop();used.delete(c.i);if(res.length>20000)return}};
+ dfs(0,[],0,new Set());
+ if(!res.length){$("kRes").innerHTML=`<p class="empty">Bu ayarlarla ${T.toFixed(2)} oranına ulaşılamadı. Maç sayısını artır, en az olasılığı düşür ya da başka bahis türü ekle.</p>`;return}
+ res.sort((a,b)=>a.ch.length-b.ch.length||a.odd-b.odd||Math.min(...b.ch.map(c=>c.p))-Math.min(...a.ch.map(c=>c.p)));
+ const out=[],seen=new Set();for(const r of res){const s=r.ch.map(c=>c.i).sort().join(",");if(seen.has(s))continue;seen.add(s);out.push(r);if(out.length===3)break}
+ window._k=out;
+ $("kRes").innerHTML=out.map((r,n)=>`<div class="cmb"><header><span>${n===0?"En iyi öneri":"Alternatif "+n} · ${r.ch.length} maç</span><span>Adil oran <b>${r.odd.toFixed(2)}</b> · Tutma ihtimali <b>${pct(Math.round(1000/r.odd)/10)}</b></span><button class="b y" data-kup="${n}">Kupona aktar</button></header>
+  <ul>${r.ch.map(c=>{const m=M[c.i];return `<li><span>${esc(dname(m[1]).split(" ").slice(0,1)[0])} ${esc(m[2])} · ${esc(m[3])} – ${esc(m[4])}</span><span>${OUT[c.o]} · ${pct(c.p)} · ${fo(c.p)}</span></li>`}).join("")}</ul></div>`).join("");
+}
+
+/* karne */
+function renderKarne(){
+ const P=S.filter(s=>s.length>8);
+ if(!P.length){$("karne").innerHTML=`<p class="empty">Henüz sonuçlanmış tahmin yok. Tahmin edilen maçlar oynandıkça her sabah buraya eklenecek; anlamlı bir karne için 1-2 hafta gerekir.</p>`;return}
+ const bands=[[40,50],[50,60],[60,70],[70,80],[80,101]];
+ const rows=P.map(s=>{const g=markets(s[6],s[7],s[8]);const fav=["1","x","2"].reduce((a,o)=>g[o]>g[a]?o:a,"1");return{s,g,fav,fp:g[fav],ok:hit(fav,s[4],s[5])}});
+ const tot=rows.length,okN=rows.filter(r=>r.ok).length,avg=rows.reduce((a,r)=>a+r.fp,0)/tot;
+ const side=(a,b)=>rows.map(r=>{const o=r.g[a]>=r.g[b]?a:b;return hit(o,r.s[4],r.s[5])});
+ const kg=side("kgv","kgy"),au=side("u25","a25"),rate=a=>pct(Math.round(a.filter(Boolean).length/a.length*1000)/10);
+ $("karne").innerHTML=`<div class="stats"><div><b>${tot}</b><span>Sonuçlanan tahmin</span></div><div><b>${pct(Math.round(okN/tot*1000)/10)}</b><span>Favori kazandı (beklenen ${pct(Math.round(avg*10)/10)})</span></div><div><b>${rate(kg)}</b><span>KG Var/Yok doğru</span></div><div><b>${rate(au)}</b><span>2.5 Alt/Üst doğru</span></div></div>
+ <h3 style="font-size:16px;margin:16px 0 4px">Favoriler olasılık aralığına göre</h3><p style="color:var(--mut);font-size:13px;margin:0 0 6px">Yeşil çubuk gerçekleşen oran, sarı çizgi modelin beklediği oran. İkisi yakınsa model güvenilir.</p>
+ ${bands.map(([a,b])=>{const r=rows.filter(x=>x.fp>=a&&x.fp<b);if(!r.length)return `<div class="cal"><span>%${a}${b>100?"+":"–"+b}</span><div class="track"></div><span style="color:var(--mut)">maç yok</span></div>`;
+  const act=r.filter(x=>x.ok).length/r.length*100,exp=r.reduce((s,x)=>s+x.fp,0)/r.length;
+  return `<div class="cal"><span>%${a}${b>100?"+":"–"+b}</span><div class="track"><div class="act" style="width:${act}%"></div><div class="exp" style="left:calc(${exp}% - 1px)"></div></div><span class="num">${r.filter(x=>x.ok).length}/${r.length} · ${pct(Math.round(act))}</span></div>`}).join("")}
+ <h3 style="font-size:16px;margin:18px 0 4px">Son tahminler</h3>
+ <table class="stack"><thead><tr><th>Tarih</th><th>Maç</th><th>Favori</th><th class="r">Skor</th><th class="r">Sonuç</th></tr></thead><tbody>
+ ${rows.sort((a,b)=>a.s[0]<b.s[0]?1:-1).slice(0,20).map(r=>`<tr><td data-l="Tarih">${esc(r.s[0].slice(8))}.${esc(r.s[0].slice(5,7))}</td><td data-l="Maç">${esc(r.s[2])} – ${esc(r.s[3])}</td><td data-l="Favori">${OUT[r.fav]} · ${pct(Math.round(r.fp*10)/10)}</td><td class="r num" data-l="Skor">${r.s[4]}-${r.s[5]}</td><td class="r" data-l="Sonuç" style="color:${r.ok?"var(--good)":"var(--bad)"};font-weight:700">${r.ok?"Tuttu":"Tutmadı"}</td></tr>`).join("")}</tbody></table>`;
+}
+
+/* kuponlarım + bütçe */
+let K=store.get("kuponlar",[]),LIM=store.get("limit",0);
+function autoStatus(k){if(k.elle)return k.durum;let all=true;for(const p of k.picks){const r=RES[p.id];if(!r){all=false;continue}if(!hit(p.o,r[4],r[5]))return"yatti"}return all?"tuttu":"bekliyor"}
+function renderKup(){
+ K.forEach(k=>k.durum=autoStatus(k));store.set("kuponlar",K);
+ const now=new Date(),ym=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`,ay=K.filter(k=>k.t.slice(0,7)===ym);
+ const yat=ay.reduce((a,k)=>a+k.stake,0),kaz=ay.filter(k=>k.durum==="tuttu").reduce((a,k)=>a+k.stake*k.oran,0),bit=ay.filter(k=>k.durum!=="bekliyor").reduce((a,k)=>a+k.stake,0);
+ const net=kaz-bit,over=LIM>0&&yat>LIM;
+ $("kup").innerHTML=`<div class="stats"><div><b>${tl(yat)}</b><span>Bu ay yatırılan</span></div><div><b>${tl(kaz)}</b><span>Bu ay kazanılan</span></div><div><b style="color:${net>=0?"var(--good)":"var(--bad)"}">${net>=0?"+":""}${tl(net)}</b><span>Sonuçlananlarda net</span></div><div><b>${ay.filter(k=>k.durum==="tuttu").length}/${ay.filter(k=>k.durum!=="bekliyor").length}</b><span>Tutan kupon</span></div></div>
+ <div class="box" style="padding:12px;background:var(--soft);border:0"><div class="stake" style="margin:0;grid-template-columns:auto 140px auto"><span>Aylık bütçe limitim</span><input id="lim" type="number" inputmode="decimal" min="0" step="50" value="${LIM||""}" placeholder="Örn. 500"><span style="font-size:13px;color:var(--mut)">TL</span></div>
+ ${LIM>0?`<div class="lim${over?" over":""}"><div style="width:${Math.min(100,yat/LIM*100)}%"></div></div><span style="font-size:13px;color:${over?"var(--bad)":"var(--mut)"}">${over?`Limiti ${tl(yat-LIM)} aştın. Bu ay ara vermeyi düşün.`:`Limitin ${tl(LIM-yat)} kaldı.`}</span>`:'<span style="font-size:13px;color:var(--mut)">Limit koyarsan aşınca uyarılırsın.</span>'}</div>
+ ${K.length?K.slice().reverse().map(k=>`<div class="kp"><header><span>${esc(k.t.slice(8,10))}.${esc(k.t.slice(5,7))} ${esc(k.t.slice(11,16))} · ${k.picks.length} maç · Oran <b>${k.oran.toFixed(2)}</b> · ${tl(k.stake)} → ${tl(k.stake*k.oran)}</span><span class="st ${k.durum}">${{bekliyor:"Bekliyor",tuttu:"Tuttu",yatti:"Yattı"}[k.durum]}</span></header>
+  <ul>${k.picks.map(p=>{const r=RES[p.id];const ok=r?hit(p.o,r[4],r[5]):null;return `<li><span>${esc(p.ad)} · ${OUT[p.o]} · ${p.r.toFixed(2)}</span><span>${r?`${r[4]}-${r[5]} <i style="color:${ok?"var(--good)":"var(--bad)"}">${ok?"✓":"✗"}</i>`:"<span style='color:var(--mut)'>oynanmadı</span>"}</span></li>`}).join("")}</ul>
+  <footer><button class="b ol" data-ks="${k.id}:tuttu">Tuttu</button><button class="b ol" data-ks="${k.id}:yatti">Yattı</button>${k.elle?`<button class="b ol" data-ks="${k.id}:oto">Otomatiğe al</button>`:""}<button class="b ol" data-ks="${k.id}:sil" style="color:var(--bad)">Sil</button></footer></div>`).join(""):'<p class="empty">Henüz kayıtlı kupon yok. Kuponu oluşturup "Kuponu kaydet"e bas.</p>'}`;
+}
+function saveKupon(){
+ const msg=$("msg"),stake=parseFloat($("stake").value)||0;
+ if(!picks.length){msg.textContent="Kupon boş.";return}
+ if(stake<=0){msg.textContent="Önce tutar gir.";return}
+ if(!picks.every(odds)){msg.textContent="Kaydetmek için her maçın iddaa oranını gir.";return}
+ const R=picks.reduce((a,k)=>a*odds(k),1),n=new Date(),p2=x=>String(x).padStart(2,"0");
+ const t=`${n.getFullYear()}-${p2(n.getMonth()+1)}-${p2(n.getDate())} ${p2(n.getHours())}:${p2(n.getMinutes())}`;
+ K.push({id:Date.now().toString(36),t,stake,oran:R,durum:"bekliyor",picks:picks.map(k=>({id:mkey(M[k.i]),o:k.o,r:odds(k),ad:M[k.i][3]+" – "+M[k.i][4]}))});
+ store.set("kuponlar",K);
+ const ym=t.slice(0,7),yat=K.filter(k=>k.t.slice(0,7)===ym).reduce((a,k)=>a+k.stake,0);
+ msg.textContent=LIM>0&&yat>LIM?`Kaydedildi. Dikkat: bu ay ${tl(yat)} yatırdın, limitin ${tl(LIM)}.`:"Kaydedildi. Kuponlarım sekmesinden takip edebilirsin.";
+ renderKup();
+}
+
+/* yönlendirme */
+function route(){const h=location.hash.replace("#","");st.v=["bulten","kurucu","karne","kuponlarim"].includes(h)?h:"bulten";
+ document.body.className="v-"+st.v;document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id==="v-"+st.v));
+ document.querySelectorAll(".tabs a").forEach(a=>{a.classList.toggle("on",a.dataset.v===st.v);a.toggleAttribute("aria-current",a.dataset.v===st.v)});
+ if(st.v==="karne")renderKarne();if(st.v==="kuponlarim")renderKup();}
+
+/* olaylar */
+document.addEventListener("click",e=>{const t=e.target;
+ const o=t.closest(".o[data-i]");if(o){toggle(+o.dataset.i,o.dataset.o);return}
+ const op=t.closest("[data-open]");if(op){const i=+op.dataset.open;st.open=st.open===i?-1:i;renderList();return}
+ const lg=t.closest("[data-lig]");if(lg){st.lig=lg.dataset.lig;renderSide();renderList();return}
+ const gn=t.closest("[data-gun]");if(gn){st.gun=gn.dataset.gun;renderSide();renderList();return}
+ const mk=t.closest("[data-mk]");if(mk){st.mk=mk.dataset.mk;renderMkt();renderList();return}
+ const d=t.closest("[data-d]");if(d){picks.splice(+d.dataset.d,1);saveP();renderList();renderSlip();return}
+ const kp=t.closest("[data-kup]");if(kp){const r=window._k[+kp.dataset.kup];picks=r.ch.map(c=>({i:c.i,o:c.o,r:""}));saveP();renderList();renderSlip();$("msg").textContent="Kupon aktarıldı. İddaa oranlarını girip değerini kontrol et.";if(innerWidth<=780)$("slipwrap").classList.add("open");return}
+ const ks=t.closest("[data-ks]");if(ks){const[id,a]=ks.dataset.ks.split(":"),k=K.find(x=>x.id===id);if(!k)return;
+  if(a==="sil")K=K.filter(x=>x.id!==id);else if(a==="oto"){k.elle=false}else{k.elle=true;k.durum=a}store.set("kuponlar",K);renderKup();return}
+});
+$("picks").addEventListener("input",e=>{const n=e.target.dataset.n;if(n==null)return;picks[+n].r=e.target.value;saveP();updSum()});
+$("stake").addEventListener("input",()=>{store.set("tutar",$("stake").value);updSum()});
+$("fav").addEventListener("change",renderList);$("th").addEventListener("change",renderList);
+$("clear").addEventListener("click",()=>{picks=[];saveP();renderList();renderSlip();$("msg").textContent=""});
+$("save").addEventListener("click",saveKupon);
+$("kGo").addEventListener("click",build);
+$("kup").addEventListener("change",e=>{if(e.target.id==="lim"){LIM=parseFloat(e.target.value)||0;store.set("limit",LIM);renderKup()}});
+$("mbar").addEventListener("click",()=>$("slipwrap").classList.add("open"));
+$("close").addEventListener("click",()=>$("slipwrap").classList.remove("open"));
+$("copy").addEventListener("click",async()=>{if(!picks.length)return;const P=picks.reduce((a,k)=>a*prob(k)/100,1);
+ const txt=picks.map(k=>{const m=M[k.i];return `${dname(m[1])} ${m[2]} ${m[3]} - ${m[4]}: ${OUT[k.o]}${odds(k)?" ("+odds(k).toFixed(2)+")":""}`}).join("\n")+`\nTutma ihtimali: ${pct(Math.round(P*1000)/10)} · Adil oran: ${(1/P).toFixed(2)}`;
+ const b=$("copy");try{await navigator.clipboard.writeText(txt);b.textContent="Kopyalandı"}catch(err){b.textContent="Olmadı"}setTimeout(()=>b.textContent="Kopyala",1600)});
+addEventListener("hashchange",route);
+
+$("upd").textContent="Güncellendi: "+(DATA.guncellendi||"");
+const sv=store.get("tutar",null);if(sv)$("stake").value=sv;
+renderSide();renderMkt();renderOne();renderList();renderSlip();route();
+}
+</script>
+</body>
+</html>
