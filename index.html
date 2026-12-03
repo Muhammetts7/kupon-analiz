@@ -114,6 +114,8 @@ body:not(.v-bulten) .shell{grid-template-columns:minmax(0,1fr) 330px}
 .b.y{background:var(--sel);border-color:var(--sel);color:var(--selink)}
 .b.wide{flex:1 1 100%;white-space:nowrap}
 .b{white-space:nowrap}
+.dn{display:flex;align-items:center;gap:8px;font-size:14px;margin:0 0 10px;min-height:32px}.dn input{width:18px;height:18px;accent-color:var(--top2)}
+.st.den{background:var(--soft);color:var(--mut);margin-right:6px}
 .msg{font-size:13px;margin:8px 0 0;min-height:1em}
 .mbar{display:none}
 /* sayfa içerikleri */
@@ -278,6 +280,7 @@ td.r,th.r{text-align:right;white-space:nowrap}
    <ul class="picks" id="picks"></ul>
    <div class="sbody">
     <div class="stake"><span>Tutar (TL)</span><input id="stake" type="number" inputmode="decimal" min="0" step="10" value="50"></div>
+    <label class="dn"><input type="checkbox" id="deneme"> Deneme kuponu (gerçekten oynamadım)</label>
     <div class="kv">
      <span>Toplam oran</span><b id="tOdd">–</b>
      <span>Olası kazanç</span><b id="tWin">–</b>
@@ -408,7 +411,6 @@ const DATA={"guncellendi":"3 Aralık 2026, 20:45","baslik":"Bu akşam Tottenham 
 ["2026-12-02","Premier Lig","Man City","Leeds",2,0],
 ["2026-12-02","Premier Lig","Newcastle","Man United",2,1]]};
 /*VERI-BIT*/
-
 const M=DATA.maclar,S=DATA.sonuclar||[];
 const GUNLER=["Pazar","Pazartesi","Salı","Çarşamba","Perşembe","Cuma","Cumartesi"],AYLAR=["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
 const $=id=>document.getElementById(id);
@@ -565,30 +567,33 @@ let K=store.get("kuponlar",[]),LIM=store.get("limit",0);
 function autoStatus(k){if(k.elle)return k.durum;let all=true;for(const p of k.picks){const r=RES[p.id];if(!r){all=false;continue}if(!hit(p.o,r[4],r[5]))return"yatti"}return all?"tuttu":"bekliyor"}
 function renderKup(){
  K.forEach(k=>k.durum=autoStatus(k));store.set("kuponlar",K);
- const now=new Date(),ym=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`,ay=K.filter(k=>k.t.slice(0,7)===ym);
- const yat=ay.reduce((a,k)=>a+k.stake,0),kaz=ay.filter(k=>k.durum==="tuttu").reduce((a,k)=>a+k.stake*k.oran,0),bit=ay.filter(k=>k.durum!=="bekliyor").reduce((a,k)=>a+k.stake,0);
- const net=kaz-bit,over=LIM>0&&yat>LIM;
- $("kup").innerHTML=`<div class="stats"><div><b>${tl(yat)}</b><span>Bu ay yatırılan</span></div><div><b>${tl(kaz)}</b><span>Bu ay kazanılan</span></div><div><b style="color:${net>=0?"var(--good)":"var(--bad)"}">${net>=0?"+":""}${tl(net)}</b><span>Sonuçlananlarda net</span></div><div><b>${ay.filter(k=>k.durum==="tuttu").length}/${ay.filter(k=>k.durum!=="bekliyor").length}</b><span>Tutan kupon</span></div></div>
+ const now=new Date(),ym=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`;
+ const ozet=L=>{const yat=L.reduce((a,k)=>a+k.stake,0),kaz=L.filter(k=>k.durum==="tuttu").reduce((a,k)=>a+k.stake*k.oran,0),bit=L.filter(k=>k.durum!=="bekliyor").reduce((a,k)=>a+k.stake,0);return{yat,kaz,net:kaz-bit,tut:L.filter(k=>k.durum==="tuttu").length,son:L.filter(k=>k.durum!=="bekliyor").length}};
+ const ay=K.filter(k=>!k.deneme&&k.t.slice(0,7)===ym),o=ozet(ay),dn=K.filter(k=>k.deneme),od=ozet(dn);
+ const yat=o.yat,kaz=o.kaz,net=o.net,over=LIM>0&&yat>LIM;
+ const box=(x,lbl)=>`<div class="stats"><div><b>${tl(x.yat)}</b><span>${lbl} yatırılan</span></div><div><b>${tl(x.kaz)}</b><span>${lbl} kazanılan</span></div><div><b style="color:${x.net>=0?"var(--good)":"var(--bad)"}">${x.net>=0?"+":""}${tl(x.net)}</b><span>Sonuçlananlarda net</span></div><div><b>${x.tut}/${x.son}</b><span>Tutan kupon</span></div></div>`;
+ $("kup").innerHTML=`<h3 style="font-size:16px;margin:4px 0 0">Gerçek kuponlar · bu ay</h3>${box(o,"Bu ay")}
+ ${dn.length?`<h3 style="font-size:16px;margin:4px 0 0">Deneme kuponları · tümü</h3>${box(od,"Sanal")}`:""}
  <div class="box" style="padding:12px;background:var(--soft);border:0"><div class="stake" style="margin:0;grid-template-columns:auto 140px auto"><span>Aylık bütçe limitim</span><input id="lim" type="number" inputmode="decimal" min="0" step="50" value="${LIM||""}" placeholder="Örn. 500"><span style="font-size:13px;color:var(--mut)">TL</span></div>
  ${LIM>0?`<div class="lim${over?" over":""}"><div style="width:${Math.min(100,yat/LIM*100)}%"></div></div><span style="font-size:13px;color:${over?"var(--bad)":"var(--mut)"}">${over?`Limiti ${tl(yat-LIM)} aştın. Bu ay ara vermeyi düşün.`:`Limitin ${tl(LIM-yat)} kaldı.`}</span>`:'<span style="font-size:13px;color:var(--mut)">Limit koyarsan aşınca uyarılırsın.</span>'}</div>
- ${K.length?K.slice().reverse().map(k=>`<div class="kp"><header><span>${esc(k.t.slice(8,10))}.${esc(k.t.slice(5,7))} ${esc(k.t.slice(11,16))} · ${k.picks.length} maç · Oran <b>${k.oran.toFixed(2)}</b> · ${tl(k.stake)} → ${tl(k.stake*k.oran)}</span><span class="st ${k.durum}">${{bekliyor:"Bekliyor",tuttu:"Tuttu",yatti:"Yattı"}[k.durum]}</span></header>
+ ${K.length?K.slice().reverse().map(k=>`<div class="kp"><header><span>${esc(k.t.slice(8,10))}.${esc(k.t.slice(5,7))} ${esc(k.t.slice(11,16))} · ${k.picks.length} maç · Oran <b>${k.oran.toFixed(2)}</b> · ${tl(k.stake)} → ${tl(k.stake*k.oran)}</span><span>${k.deneme?'<span class="st den">Deneme</span>':""}<span class="st ${k.durum}">${{bekliyor:"Bekliyor",tuttu:"Tuttu",yatti:"Yattı"}[k.durum]}</span></span></header>
   <ul>${k.picks.map(p=>{const r=RES[p.id];const ok=r?hit(p.o,r[4],r[5]):null;return `<li><span>${esc(p.ad)} · ${OUT[p.o]} · ${p.r.toFixed(2)}</span><span>${r?`${r[4]}-${r[5]} <i style="color:${ok?"var(--good)":"var(--bad)"}">${ok?"✓":"✗"}</i>`:"<span style='color:var(--mut)'>oynanmadı</span>"}</span></li>`}).join("")}</ul>
-  <footer><button class="b ol" data-ks="${k.id}:tuttu">Tuttu</button><button class="b ol" data-ks="${k.id}:yatti">Yattı</button>${k.elle?`<button class="b ol" data-ks="${k.id}:oto">Otomatiğe al</button>`:""}<button class="b ol" data-ks="${k.id}:sil" style="color:var(--bad)">Sil</button></footer></div>`).join(""):'<p class="empty">Henüz kayıtlı kupon yok. Kuponu oluşturup "Kuponu kaydet"e bas.</p>'}`;
+  <footer><button class="b ol" data-ks="${k.id}:tuttu">Tuttu</button><button class="b ol" data-ks="${k.id}:yatti">Yattı</button>${k.elle?`<button class="b ol" data-ks="${k.id}:oto">Otomatiğe al</button>`:""}<button class="b ol" data-ks="${k.id}:den">${k.deneme?"Gerçeğe çevir":"Denemeye çevir"}</button><button class="b ol" data-ks="${k.id}:sil" style="color:var(--bad)">Sil</button></footer></div>`).join(""):'<p class="empty">Henüz kayıtlı kupon yok. Kuponu oluşturup "Kuponu kaydet"e bas.</p>'}`;
 }
 function saveKupon(){
  const msg=$("msg"),stake=parseFloat($("stake").value)||0;
  if(!picks.length){msg.textContent="Kupon boş.";return}
  if(stake<=0){msg.textContent="Önce tutar gir.";return}
- if(!picks.every(odds)){msg.textContent="Kaydetmek için her maçın iddaa oranını gir.";return}
- const R=picks.reduce((a,k)=>a*odds(k),1),n=new Date(),p2=x=>String(x).padStart(2,"0");
+ const eksik=!picks.every(odds),den=$("deneme").checked||eksik;
+ const R=picks.reduce((a,k)=>a*(odds(k)||100/prob(k)),1),n=new Date(),p2=x=>String(x).padStart(2,"0");
  const t=`${n.getFullYear()}-${p2(n.getMonth()+1)}-${p2(n.getDate())} ${p2(n.getHours())}:${p2(n.getMinutes())}`;
- K.push({id:Date.now().toString(36),t,stake,oran:R,durum:"bekliyor",picks:picks.map(k=>({id:mkey(M[k.i]),o:k.o,r:odds(k),ad:M[k.i][3]+" – "+M[k.i][4]}))});
+ K.push({id:Date.now().toString(36),t,stake,oran:R,durum:"bekliyor",deneme:den,picks:picks.map(k=>({id:mkey(M[k.i]),o:k.o,r:odds(k)||Math.round(10000/prob(k))/100,ad:M[k.i][3]+" – "+M[k.i][4]}))});
  store.set("kuponlar",K);
- const ym=t.slice(0,7),yat=K.filter(k=>k.t.slice(0,7)===ym).reduce((a,k)=>a+k.stake,0);
- msg.textContent=LIM>0&&yat>LIM?`Kaydedildi. Dikkat: bu ay ${tl(yat)} yatırdın, limitin ${tl(LIM)}.`:"Kaydedildi. Kuponlarım sekmesinden takip edebilirsin.";
+ if(den){msg.textContent=eksik?"Deneme kuponu olarak kaydedildi; oranı girilmeyen maçlarda adil oran kullanıldı.":"Deneme kuponu olarak kaydedildi.";}
+ else{const ym=t.slice(0,7),yat=K.filter(k=>!k.deneme&&k.t.slice(0,7)===ym).reduce((a,k)=>a+k.stake,0);
+  msg.textContent=LIM>0&&yat>LIM?`Kaydedildi. Dikkat: bu ay ${tl(yat)} yatırdın, limitin ${tl(LIM)}.`:"Kaydedildi. Kuponlarım sekmesinden takip edebilirsin.";}
  renderKup();
 }
-
 /* yönlendirme */
 function route(){const h=location.hash.replace("#","");st.v=["bulten","kurucu","karne","kuponlarim"].includes(h)?h:"bulten";
  document.body.className="v-"+st.v;document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id==="v-"+st.v));
@@ -605,7 +610,7 @@ document.addEventListener("click",e=>{const t=e.target;
  const d=t.closest("[data-d]");if(d){picks.splice(+d.dataset.d,1);saveP();renderList();renderSlip();return}
  const kp=t.closest("[data-kup]");if(kp){const r=window._k[+kp.dataset.kup];picks=r.ch.map(c=>({i:c.i,o:c.o,r:""}));saveP();renderList();renderSlip();$("msg").textContent="Kupon aktarıldı. İddaa oranlarını girip değerini kontrol et.";if(innerWidth<=780)$("slipwrap").classList.add("open");return}
  const ks=t.closest("[data-ks]");if(ks){const[id,a]=ks.dataset.ks.split(":"),k=K.find(x=>x.id===id);if(!k)return;
-  if(a==="sil")K=K.filter(x=>x.id!==id);else if(a==="oto"){k.elle=false}else{k.elle=true;k.durum=a}store.set("kuponlar",K);renderKup();return}
+  if(a==="sil")K=K.filter(x=>x.id!==id);else if(a==="den")k.deneme=!k.deneme;else if(a==="oto"){k.elle=false}else{k.elle=true;k.durum=a}store.set("kuponlar",K);renderKup();return}
 });
 $("picks").addEventListener("input",e=>{const n=e.target.dataset.n;if(n==null)return;picks[+n].r=e.target.value;saveP();updSum()});
 $("stake").addEventListener("input",()=>{store.set("tutar",$("stake").value);updSum()});
